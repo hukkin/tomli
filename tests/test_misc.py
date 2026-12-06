@@ -149,6 +149,36 @@ class TestMiscellaneous(unittest.TestCase):
         ):
             tomllib.loads(nested_key_toml)
 
+    def test_lone_surrogate(self):
+        # A lone surrogate is not a Unicode scalar value, so it can not
+        # appear in a TOML document. It has no UTF-8 encoding either, so
+        # this can only be fed in as `str`, never as a data file.
+        surrogate = "\ud800"
+        docs = (
+            f'a = "{surrogate}"',
+            f"a = '{surrogate}'",
+            f'a = """{surrogate}"""',
+            f"a = '''{surrogate}'''",
+            f'"{surrogate}" = 1',
+            f"'{surrogate}' = 1",
+            f'["{surrogate}"]',
+            f'[["{surrogate}"]]',
+            f'a = {{ "{surrogate}" = 1 }}',
+            f'a = ["{surrogate}"]',
+            f"a = 1 # {surrogate}",
+        )
+        for doc in docs:
+            with self.subTest(msg=ascii(doc)):
+                with self.assertRaisesRegex(
+                    tomllib.TOMLDecodeError,
+                    r"Character is not a Unicode scalar value",
+                ):
+                    tomllib.loads(doc)
+
+        # Characters on either side of the surrogate range are unaffected
+        obj = tomllib.loads('"\ud7ff\ue000" = "\u00e9\U0010ffff"')
+        self.assertEqual(obj, {"\ud7ff\ue000": "\u00e9\U0010ffff"})
+
     def test_types_import(self):
         """Test that `_types` module runs.
 

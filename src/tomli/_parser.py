@@ -172,6 +172,18 @@ def loads(__s: str, *, parse_float: ParseFloat = float) -> dict[str, Any]:
         raise TypeError(
             f"Expected str object, not '{type(__s).__qualname__}'"
         ) from None
+    # A TOML document is UTF-8, so every character in it is a Unicode
+    # scalar value. A lone surrogate has no UTF-8 encoding, and
+    # `parse_hex_char` already rejects one that arrives escaped.
+    # `isascii` keeps this off the common path, `encode` locates the
+    # first offending character on the rest.
+    if not src.isascii():
+        try:
+            src.encode()
+        except UnicodeEncodeError as e:
+            raise TOMLDecodeError(
+                "Character is not a Unicode scalar value", src, e.start
+            ) from None
     pos = 0
     out = Output()
     header: Key = ()
