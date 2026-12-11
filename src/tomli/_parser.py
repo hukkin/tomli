@@ -240,6 +240,11 @@ class Flags:
     # Marks a nest that has been explicitly created and can no longer
     # be opened using the "[table]" syntax.
     EXPLICIT_NEST: Final = 1
+    # Marks a nest that a "[table]" or "[[array]]" header created on the
+    # way to its own nest. Such a nest can still be opened using the
+    # "[table]" syntax, but dotted keys in another table section can no
+    # longer add to it.
+    IMPLICIT_NEST: Final = 2
 
     def __init__(self) -> None:
         self._flags: dict[str, dict[Any, Any]] = {}
@@ -272,6 +277,16 @@ class Flags:
             cont[key_stem] = {"flags": set(), "recursive_flags": set(), "nested": {}}
         cont[key_stem]["recursive_flags" if recursive else "flags"].add(flag)
 
+    def set_implicit_nests(self, key: Key) -> None:
+        """Flag the nests on the way to `key` as implicitly created.
+
+        A preceding `set` call has created them already.
+        """
+        cont = self._flags
+        for k in key[:-1]:
+            cont[k]["flags"].add(Flags.IMPLICIT_NEST)
+            cont = cont[k]["nested"]
+
     def is_(self, key: Key, flag: int) -> bool:
         if not key:
             return False  # document root has no flags
@@ -288,6 +303,10 @@ class Flags:
             inner_cont = cont[key_stem]
             return flag in inner_cont["flags"] or flag in inner_cont["recursive_flags"]
         return False
+
+    def is_closed_nest(self, key: Key) -> bool:
+        """Whether a dotted key may no longer add to the `key` nest."""
+        return self.is_(key, Flags.EXPLICIT_NEST) or self.is_(key, Flags.IMPLICIT_NEST)
 
 
 class NestedDict:
@@ -390,6 +409,7 @@ def create_dict_rule(src: str, pos: Pos, out: Output) -> tuple[Pos, Key]:
     if out.flags.is_(key, Flags.EXPLICIT_NEST) or out.flags.is_(key, Flags.FROZEN):
         raise TOMLDecodeError(f"Cannot declare {key} twice", src, pos)
     out.flags.set(key, Flags.EXPLICIT_NEST, recursive=False)
+    out.flags.set_implicit_nests(key)
     try:
         out.data.get_or_create_nest(key)
     except KeyError:
@@ -413,6 +433,7 @@ def create_list_rule(src: str, pos: Pos, out: Output) -> tuple[Pos, Key]:
     out.flags.unset_all(key)
     # ...but this key precisely is still prohibited from table declaration
     out.flags.set(key, Flags.EXPLICIT_NEST, recursive=False)
+    out.flags.set_implicit_nests(key)
     try:
         out.data.append_nest_to_list(key)
     except KeyError:
@@ -435,7 +456,7 @@ def key_value_rule(
     relative_path_cont_keys = (header + key[:i] for i in range(1, len(key)))
     for cont_key in relative_path_cont_keys:
         # Check that dotted key syntax does not redefine an existing table
-        if out.flags.is_(cont_key, Flags.EXPLICIT_NEST):
+        if out.flags.is_closed_nest(cont_key):
             raise TOMLDecodeError(f"Cannot redefine namespace {cont_key}", src, pos)
         # Containers in the relative path can't be opened with the table syntax or
         # dotted key/value syntax in following table sections.
