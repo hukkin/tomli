@@ -42,6 +42,14 @@ class TestError(unittest.TestCase):
             tomllib.loads("v = '\n'")
         self.assertTrue(" '\\n' " in str(exc_info.exception))
 
+    def test_trailing_backslash_error_pos_at_eof(self):
+        # An unfinished escape at EOF must report pos == len(doc),
+        # not one past it.
+        for doc in ('"\\', 'x = "\\', 'x = """\\'):
+            with self.assertRaises(tomllib.TOMLDecodeError) as exc_info:
+                tomllib.loads(doc)
+            self.assertEqual(exc_info.exception.pos, len(doc))
+
     def test_type_error(self):
         with self.assertRaises(TypeError) as exc_info:
             tomllib.loads(b"v = 1")  # type: ignore[arg-type]

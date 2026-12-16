@@ -585,6 +585,9 @@ def parse_basic_str_escape(
 ) -> tuple[Pos, str]:
     escape_id = src[pos : pos + 2]
     pos += 2
+    # A trailing backslash at EOF has no following character to consume.
+    # Clamp so errors point at EOF instead of one past it.
+    pos = min(pos, len(src))
     if multiline and escape_id in {"\\ ", "\\\t", "\\\n"}:
         # Skip whitespace until next non-whitespace character or end of
         # the doc. Error if non-whitespace is found before newline.
