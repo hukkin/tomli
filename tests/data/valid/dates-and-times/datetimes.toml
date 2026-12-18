@@ -1,3 +1,5 @@
 local-dt=1988-10-27t01:01:01
 local-dt-no-seconds=2025-04-18T20:05
 zulu-dt=1988-10-27t01:01:01z
+offset-dt-pos-minutes=2024-01-15T12:30:00+05:30
+offset-dt-neg-minutes=2024-01-15T12:30:00-03:30
