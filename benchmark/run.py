@@ -34,13 +34,13 @@ def benchmark(
     return time_taken
 
 
-def run(run_count: int) -> None:
-    data_path = Path(__file__).parent / "data.toml"
+def run(file_name: str, run_count: int) -> None:
+    data_path = Path(__file__).parent / file_name
     test_data = data_path.read_bytes().decode()
 
     col_width = (10, 10, 28)
     col_head = ("parser", "exec time", "performance (more is better)")
-    print(f"Parsing data.toml {run_count} times:")
+    print(f"Parsing {file_name} {run_count} times:")
     print("-" * col_width[0] + "---" + "-" * col_width[1] + "---" + col_width[2] * "-")
     print(
         f"{col_head[0]:>{col_width[0]}} | {col_head[1]:>{col_width[1]}} | {col_head[2]}"
@@ -56,4 +56,6 @@ def run(run_count: int) -> None:
 
 
 if __name__ == "__main__":
-    run(5000)
+    run("data.toml", 5000)
+    print()
+    run("lockfile.toml", 1000)

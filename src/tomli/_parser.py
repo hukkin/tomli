@@ -515,6 +515,13 @@ def parse_key_part(src: str, pos: Pos) -> tuple[Pos, str]:
 
 def parse_one_line_basic_str(src: str, pos: Pos) -> tuple[Pos, str]:
     pos += 1
+    # Most strings have no escapes and can be sliced out in one go. Leave
+    # escapes and errors to the character by character loop.
+    end = src.find('"', pos)
+    if end != -1:
+        result = src[pos:end]
+        if "\\" not in result and ILLEGAL_BASIC_STR_CHARS.isdisjoint(result):
+            return end + 1, result
     return parse_basic_str(src, pos, multiline=False)
 
 
