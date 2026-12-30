@@ -178,3 +178,15 @@ class TestMiscellaneous(unittest.TestCase):
         cmd = [sys.executable, "-c", code]
         proc = subprocess.run(cmd, check=True, capture_output=True)
         self.assertIn(b"lazy import? True", proc.stdout.rstrip())
+
+    def test_inline_dotted_key_nesting_limit(self):
+        # Dotted keys in inline tables count towards the nesting limit.
+        key = ".".join(["a"] * 100)
+        for doc in (
+            "x=" + ("{" + key + "=") * 5 + "1" + "}" * 5,
+            "x=" + ("[{" + key + "=") * 5 + "1" + "}]" * 5,
+        ):
+            with self.assertRaises(RecursionError):
+                tomllib.loads(doc)
+        # Top level dotted keys are limited separately.
+        tomllib.loads(".".join(["a"] * 500) + "=1")

@@ -471,6 +471,9 @@ def parse_key_value_pair(
         raise TOMLDecodeError("Expected '=' after a key in a key/value pair", src, pos)
     pos += 1
     pos = skip_chars(src, pos, TOML_WS)
+    # In an inline table, each extra part of a dotted key is one more level.
+    if nest_lvl:
+        nest_lvl += len(key) - 1
     pos, value = parse_value(src, pos, parse_float, nest_lvl)
     return pos, key, value
 
